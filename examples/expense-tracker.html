@@ -97,7 +97,7 @@
 
   .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .list-header h2 { font-size: 1rem; margin: 0; color: var(--muted); font-weight: 600; }
-  .filter { display: flex; gap: 6px; }
+  .filter { display: flex; gap: 6px; align-items: center; }
   .filter button {
     background: transparent;
     border: 1px solid var(--border);
@@ -108,6 +108,12 @@
     cursor: pointer;
   }
   .filter button.active { color: var(--text); border-color: var(--accent); }
+  .filter select {
+    width: auto;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    border-radius: 6px;
+  }
 
   ul.transactions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .txn {
@@ -206,6 +212,17 @@
       <button data-filter="all" class="active">All</button>
       <button data-filter="income">Income</button>
       <button data-filter="expense">Expense</button>
+      <select id="categoryFilter" aria-label="Filter by category">
+        <option value="all">All Categories</option>
+        <option>Food</option>
+        <option>Transport</option>
+        <option>Housing</option>
+        <option>Utilities</option>
+        <option>Entertainment</option>
+        <option>Health</option>
+        <option>Salary</option>
+        <option>Other</option>
+      </select>
     </div>
   </div>
 
@@ -218,6 +235,7 @@
   let transactions = load();
   let currentType = "expense";
   let currentFilter = "all";
+  let currentCategoryFilter = "all";
 
   const form = document.getElementById("txnForm");
   const descInput = document.getElementById("desc");
@@ -227,6 +245,7 @@
   const listEl = document.getElementById("txnList");
   const typeButtons = document.querySelectorAll(".type-toggle button");
   const filterButtons = document.querySelectorAll(".filter button");
+  const categoryFilterSelect = document.getElementById("categoryFilter");
 
   dateInput.value = new Date().toISOString().slice(0, 10);
 
@@ -245,6 +264,11 @@
       currentFilter = btn.dataset.filter;
       render();
     });
+  });
+
+  categoryFilterSelect.addEventListener("change", () => {
+    currentCategoryFilter = categoryFilterSelect.value;
+    render();
   });
 
   form.addEventListener("submit", (e) => {
@@ -304,20 +328,25 @@
     return dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
 
-  function updateSummary() {
-    const income = transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
-    const expense = transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  function getFilteredTransactions() {
+    return transactions.filter(t => {
+      const matchesType = currentFilter === "all" || t.type === currentFilter;
+      const matchesCategory = currentCategoryFilter === "all" || t.category === currentCategoryFilter;
+      return matchesType && matchesCategory;
+    });
+  }
+
+  function updateSummary(filtered) {
+    const income = filtered.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const expense = filtered.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
     document.getElementById("totalIncome").textContent = formatMoney(income);
     document.getElementById("totalExpense").textContent = formatMoney(expense);
     document.getElementById("balance").textContent = formatMoney(income - expense);
   }
 
   function render() {
-    updateSummary();
-
-    const filtered = currentFilter === "all"
-      ? transactions
-      : transactions.filter(t => t.type === currentFilter);
+    const filtered = getFilteredTransactions();
+    updateSummary(filtered);
 
     if (filtered.length === 0) {
       listEl.innerHTML = '<div class="empty">No transactions yet.</div>';
