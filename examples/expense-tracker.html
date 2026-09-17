@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expense Tracker</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #171a21;
+    --border: #262b36;
+    --text: #e8eaed;
+    --muted: #8b93a7;
+    --income: #3ddc97;
+    --expense: #ff6b6b;
+    --accent: #5b8def;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 20px; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .summary .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .summary .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .summary .value { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+  .value.balance { color: var(--accent); }
+  .value.income { color: var(--income); }
+  .value.expense { color: var(--expense); }
+
+  form {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 20px;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr 1fr;
+  }
+  form .full { grid-column: 1 / -1; }
+  label { font-size: 0.75rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    background: #10131a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  .type-toggle { display: flex; gap: 8px; }
+  .type-toggle button {
+    flex: 1;
+    padding: 9px 0;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #10131a;
+    color: var(--muted);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .type-toggle button.active[data-type="income"] { background: rgba(61,220,151,0.15); border-color: var(--income); color: var(--income); }
+  .type-toggle button.active[data-type="expense"] { background: rgba(255,107,107,0.15); border-color: var(--expense); color: var(--expense); }
+
+  button.submit {
+    grid-column: 1 / -1;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.submit:hover { filter: brightness(1.08); }
+
+  .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .list-header h2 { font-size: 1rem; margin: 0; color: var(--muted); font-weight: 600; }
+  .filter { display: flex; gap: 6px; }
+  .filter button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .filter button.active { color: var(--text); border-color: var(--accent); }
+
+  ul.transactions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .txn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .txn.income { border-left-color: var(--income); }
+  .txn.expense { border-left-color: var(--expense); }
+  .txn-main { display: flex; flex-direction: column; gap: 2px; }
+  .txn-desc { font-size: 0.92rem; font-weight: 500; }
+  .txn-meta { font-size: 0.75rem; color: var(--muted); }
+  .txn-right { display: flex; align-items: center; gap: 12px; }
+  .txn-amount { font-weight: 700; font-size: 0.95rem; }
+  .txn-amount.income { color: var(--income); }
+  .txn-amount.expense { color: var(--expense); }
+  .txn-delete {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 4px;
+  }
+  .txn-delete:hover { color: var(--expense); }
+
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Expense Tracker</h1>
+
+  <div class="summary">
+    <div class="card">
+      <div class="label">Balance</div>
+      <div class="value balance" id="balance">$0.00</div>
+    </div>
+    <div class="card">
+      <div class="label">Income</div>
+      <div class="value income" id="totalIncome">$0.00</div>
+    </div>
+    <div class="card">
+      <div class="label">Expenses</div>
+      <div class="value expense" id="totalExpense">$0.00</div>
+    </div>
+  </div>
+
+  <form id="txnForm">
+    <div class="full type-toggle">
+      <button type="button" data-type="expense" class="active">Expense</button>
+      <button type="button" data-type="income">Income</button>
+    </div>
+
+    <div class="full">
+      <label for="desc">Description</label>
+      <input type="text" id="desc" placeholder="Groceries, salary, rent..." required>
+    </div>
+
+    <div>
+      <label for="amount">Amount</label>
+      <input type="number" id="amount" placeholder="0.00" step="0.01" min="0.01" required>
+    </div>
+
+    <div>
+      <label for="category">Category</label>
+      <select id="category">
+        <option>Food</option>
+        <option>Transport</option>
+        <option>Housing</option>
+        <option>Utilities</option>
+        <option>Entertainment</option>
+        <option>Health</option>
+        <option>Salary</option>
+        <option>Other</option>
+      </select>
+    </div>
+
+    <div class="full">
+      <label for="date">Date</label>
+      <input type="date" id="date">
+    </div>
+
+    <button type="submit" class="submit">Add Transaction</button>
+  </form>
+
+  <div class="list-header">
+    <h2>Transactions</h2>
+    <div class="filter">
+      <button data-filter="all" class="active">All</button>
+      <button data-filter="income">Income</button>
+      <button data-filter="expense">Expense</button>
+    </div>
+  </div>
+
+  <ul class="transactions" id="txnList"></ul>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "expense-tracker-transactions";
+  let transactions = load();
+  let currentType = "expense";
+  let currentFilter = "all";
+
+  const form = document.getElementById("txnForm");
+  const descInput = document.getElementById("desc");
+  const amountInput = document.getElementById("amount");
+  const categoryInput = document.getElementById("category");
+  const dateInput = document.getElementById("date");
+  const listEl = document.getElementById("txnList");
+  const typeButtons = document.querySelectorAll(".type-toggle button");
+  const filterButtons = document.querySelectorAll(".filter button");
+
+  dateInput.value = new Date().toISOString().slice(0, 10);
+
+  typeButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      typeButtons.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentType = btn.dataset.type;
+    });
+  });
+
+  filterButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      filterButtons.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentFilter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const amount = parseFloat(amountInput.value);
+    if (!descInput.value.trim() || isNaN(amount) || amount <= 0) return;
+
+    transactions.unshift({
+      id: Date.now(),
+      desc: descInput.value.trim(),
+      amount: amount,
+      category: categoryInput.value,
+      date: dateInput.value || new Date().toISOString().slice(0, 10),
+      type: currentType
+    });
+
+    save();
+    render();
+    form.reset();
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    descInput.focus();
+  });
+
+  listEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".txn-delete");
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    transactions = transactions.filter(t => t.id !== id);
+    save();
+    render();
+  });
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    } catch (e) {
+      /* storage unavailable, continue in-memory only */
+    }
+  }
+
+  function formatMoney(n) {
+    return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatDate(d) {
+    if (!d) return "";
+    const dt = new Date(d + "T00:00:00");
+    return dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function updateSummary() {
+    const income = transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const expense = transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+    document.getElementById("totalIncome").textContent = formatMoney(income);
+    document.getElementById("totalExpense").textContent = formatMoney(expense);
+    document.getElementById("balance").textContent = formatMoney(income - expense);
+  }
+
+  function render() {
+    updateSummary();
+
+    const filtered = currentFilter === "all"
+      ? transactions
+      : transactions.filter(t => t.type === currentFilter);
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="empty">No transactions yet.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(t => `
+      <li class="txn ${t.type}">
+        <div class="txn-main">
+          <span class="txn-desc">${escapeHtml(t.desc)}</span>
+          <span class="txn-meta">${escapeHtml(t.category)} &middot; ${formatDate(t.date)}</span>
+        </div>
+        <div class="txn-right">
+          <span class="txn-amount ${t.type}">${t.type === "income" ? "+" : "-"}${formatMoney(t.amount)}</span>
+          <button class="txn-delete" data-id="${t.id}" aria-label="Delete transaction" title="Delete">&times;</button>
+        </div>
+      </li>
+    `).join("");
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
